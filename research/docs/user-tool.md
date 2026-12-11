@@ -32,7 +32,10 @@ The device's own mass-storage stack answers the classic Actions handshake: ask
 for `ACTIONSUSBD`, then send the switch command, and it reboots as `10d6:10d6`.
 That is all `bf07.py` does — no `dbg reboot adfu`, no UART.
 
-**Leaving** ADFU takes a physical reset (the reset button, no case opening).
+**Leaving** ADFU is automatic: the tool has the running payload arm the device's
+watchdog, which reboots it normally. ADFU's own reset opcode does nothing, so if
+the payload is *not* running -- a wedged session -- the reset button (no case
+opening) is the way out.
 
 ### Platform reality
 

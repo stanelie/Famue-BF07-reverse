@@ -31,8 +31,24 @@ builds 52,978 bytes, 16 gives 53,050, 17 gives 53,106, and **18 overflows** at
 needed — but that is different machine code, and has to be re-validated on the
 device before it is trusted.
 
-Serial is not optional for development. **The only recovery from a bad write
-requires the Zephyr shell to start.** Keep the UART wired whenever you write.
+**A UART is no longer required to write safely** -- but know what it still buys
+you. A destroyed `fw0_sys` is recoverable without one: short the debug UART's TX
+and RX pads and press reset, and the bootloader enters ADFU *before* it touches
+`fw0_sys` (see dead-ends.md, *Forcing ADFU by shorting TX and RX*), after which
+`bf07.py restore` puts the backup back. That takes the case open and a jumper,
+not an adapter.
+
+What the UART still gives you:
+
+- **On macOS, the way in.** macOS cannot send the USB switch into ADFU (see
+  *Entering and leaving ADFU without the UART*), so there `dbg reboot adfu` over
+  serial is still how a flash starts. Linux and Windows do the whole loop over USB.
+- **Escaping a boot loop without opening the case**, by hammering
+  `dbg reboot adfu` while the device boot-cycles.
+- **Visibility**: `tools/state.py`, `dbg mdw`, and the vendor's own log.
+
+(This page used to say serial was not optional and that the only recovery
+needed the shell to start. The TX/RX short made that untrue.)
 
 ### Choosing the serial port
 
@@ -75,9 +91,10 @@ because nothing is on the USB bus. Check for `10d6:10d6` before blaming the devi
 printf 'dbg reboot adfu\r\n' > /dev/cu.usbserial-XXXX
 ```
 
-`tools/adfu_enter_usb.py` does the same over USB alone (~1 s). Either way the
-device enumerates as **`10d6:10d6`**. There is no software route *out* of ADFU:
-leaving it takes a physical reset.
+`tools/adfu_enter_usb.py` does the same over USB alone (~1 s; not on macOS).
+Either way the device enumerates as **`10d6:10d6`**. ADFU's own reset opcode does
+nothing, but there *is* a software route out: the running payload arms the
+watchdog -- see *Entering and leaving ADFU without the UART* below.
 
 ## The payload handoff
 

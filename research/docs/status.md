@@ -520,6 +520,12 @@ to a programmatic reboot. **Untested.**
 reset button is the only way back. A serial-free host is fine, but physical
 access to the device is still required.
 
+> **Superseded (noted 2026-12-10).** Both halves of this are out of date. The
+> programmatic reboot exists -- not via `sf` but via the payload's `wm`, arming
+> the watchdog (`adfu_reset.py`). And serial is not the recovery path: a bricked
+> `fw0_sys` is recovered by shorting TX/RX and pressing reset (dead-ends.md). The
+> reset button remains the way out of a *wedged* payload.
+
 ---
 
 # Recovery paths for a risky fw0_sys write (2026-08-06, from SDK source)

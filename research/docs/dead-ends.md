@@ -21,8 +21,10 @@ ADFU is **not** a shortcut to dumping firmware.
 ## ADFU's software `reset` doesn't work
 
 `actions_dump reset` (SCSI opcode `0xb0`) produces no UART output and no re-enumeration.
-Recovery from ADFU requires the physical reset button. **Never enter ADFU without
-physical access to the device.**
+That opcode is a dead end -- **but leaving ADFU is not**: the running payload can arm the
+watchdog in two register writes (`tools/adfu_reset.py`, see flashing.md). The reset
+button is still the way out when the payload is wedged, so **keep physical access to the
+device whenever you enter ADFU.**
 
 ## There is no hardware ADFU *button* — but the TX/RX short works
 
