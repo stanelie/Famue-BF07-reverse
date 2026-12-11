@@ -155,6 +155,10 @@ struct inj_state {
     struct page cur;                  /* on screen                         */
     struct page nxt;                  /* pre-rendered, ready to swap in    */
     int32_t  back[BACKSTACK];
+    /* Size of the file my_file is open on. S->size cannot serve: it is zeroed
+       on every book change and re-read from the vendor, which is exactly the
+       moment this has to disagree with the vendor. */
+    uint32_t open_size;
 };
 
 struct inj_anchor { uint32_t magic; struct inj_state *st; };
@@ -291,6 +295,7 @@ static void book_open_own(struct inj_state *S)
         if (at_end && !past_end) {
             S->file_ready = 1;
             S->size = want;
+            S->open_size = want;
             static const char ok[] = "%s%s: OWNFILE entry=%d\n";
             fw_log(ok, "", "inj", i);
             return;
@@ -380,6 +385,13 @@ static void bmk_load(struct inj_state *S)
 
 static void bmk_save(struct inj_state *S)
 {
+    /* Only once THIS book's bookmark has been read, and only with no jump
+     * pending. After a book change the reader first jumps to the vendor's own
+     * line for the new book -- 0 for a fresh open -- and saving at that point
+     * wrote 0 over the real bookmark before it had been loaded. The load then
+     * read 0, its pos > 0 test skipped the resume, and the book started over.
+     * Measured: a single A -> B -> A zeroed BOTH books' slots. */
+    if (!S->bmk_tried || S->want >= 0 || S->jump_line >= 0) return;
     if (S->cur.start == S->saved_pos || S->cur.start < 0) return;
     struct bmk_rec recs[BMK_SLOTS];
     fw_memset(recs, 0, sizeof recs);
@@ -794,6 +806,26 @@ void prepare_body(void)
        because the vendor's select-page dialog is built from its count -- and we
        are about to stop needing that dialog's logic, only its keypad surface. */
     *FW_REPAGINATE = 0;
+    /* Follow the vendor's book.
+     *
+     * Our handle is opened once, and nothing closed it when another book was
+     * picked: it only closes after three FAILED reads, and reads from the old
+     * book keep succeeding. The book-identity hash below is read through this
+     * same handle, so it could never notice the switch. Measured: open
+     * Destination Void, then pick Neuromancer -- the reader kept drawing
+     * Destination Void. The vendor publishes the size of the book IT has open;
+     * once that stops matching the file we hold, it has moved on.
+     *
+     * (Two books of identical byte size are not told apart -- but book_open_own
+     * already picks the first size match, so that case was never supported.) */
+    if (S->file_ready && *FW_BOOK_SIZE && *FW_BOOK_SIZE != S->open_size) {
+        fs_close(&S->my_file);
+        fw_memset(&S->my_file, 0, sizeof(fs_file_t));
+        S->file_ready = 0;
+        S->io_fail = 0;
+        S->open_try = 0;       /* never reset before: 8 opens per session, total */
+        S->need_prep = 1;      /* re-identify the book below */
+    }
     /* Try the open a few times, not once per render pass forever. With the
        wrong list address this retried 16 fs_open calls on every tick -- 1117
        sweeps by the time it was measured -- which is what made page turns take

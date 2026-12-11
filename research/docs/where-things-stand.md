@@ -2,6 +2,56 @@
 
 A snapshot for picking this up later, or handing it to someone else.
 
+## In progress (2026-12-10): resume lost after a book switch
+
+**Read this first if you are resuming.** Work moved from a Mac to the Linux
+machine mid-task, because macOS cannot put the device into ADFU over USB and no
+UART was to hand. Everything below is committed; nothing is on the device yet.
+
+**Done**
+
+- Bug diagnosed and **measured** -- two chained bugs: the reader kept reading the
+  *previous* book after a switch, and saved position 0 over the new book's
+  bookmark before loading it. One A -> B -> A switch zeroed both books' slots.
+  Full write-up: reader-architecture.md, *Resume lost after a book switch*.
+- Fix written in `research/reader/src/main.c` (three changes, all commented).
+  Compiles with **no warnings**; +132 bytes, ~138 left in the 52 KB window.
+- `research/tools/bmk_decode.py` -- reads `bf07read.pos` off the mounted drive
+  and names each slot by its book (FNV-1a of the first 64 bytes, same as the
+  reader). This is the measuring instrument for the test below.
+
+**Not done** -- in this order
+
+1. **Build** with the pinned compiler: `research/tools/build_all.py` (needs
+   `clang-15` on `PATH`). It regenerates the May 27 build's source from `src/`,
+   builds both, and runs every check that does not need hardware. Do not
+   hand-edit `src-may27/`. On the Mac only Apple clang 17 was available, and at
+   that version even the *unmodified* reader overflows (53,554 > 53,248), so
+   nothing was built there.
+2. **Back up** the dev device: `bf07.py backup` -- that is the restore path.
+3. **Install** the rebuilt patch for the dev device's firmware build (`bf07.py`
+   detects which build a device runs).
+4. **Test on hardware.** The dev device still has the *previous* reader, and both
+   bookmark slots read 0 (left by the diagnosis -- expected, it is a dev device).
+   - Read book A to a clearly non-zero place; note it. Do the same for book B.
+   - Mount the drive; `bmk_decode.py <mountpoint> before`.
+   - Open B, then pick A. **A's text must appear**, at A's position. Then B
+     again: B's text, B's position.
+   - `bmk_decode.py <mountpoint> after` -- both slots must still hold real,
+     non-zero positions.
+   - Full reboot, open A: it must resume.
+5. Only after that: commit it as validated, and cut a release with
+   `research/tools/make_release.py` as usual. **The current release still ships
+   the previous, validated reader** -- committing source to `main` does not
+   change what users download.
+
+**On the Linux machine you need:** `clang-15`, `pyusb`, the udev rule in
+flashing.md, the device backups, and the ADFU payload `adfus_u_go.bin` (not in
+the repo by design -- it comes from Actions' public SDK). No UART: on Linux the
+whole loop runs over USB, and a bricked `fw0_sys` is recovered by shorting the
+TX/RX pads (dead-ends.md). The UART is still handy for a boot loop and for
+`state.py`, but the test above only needs the drive and the screen.
+
 ## The reader is finished as a reading experience
 
 It owns every part of the path: the file handle, wrapping and reflow,
@@ -53,6 +103,12 @@ units** — though on the two chips measured so far, it is; see below.
 `.gitignore` excludes `*.bin`, which covers all three.
 
 ## Hard-won facts worth not re-learning
+
+- **A dirty eject can blank the ebook library.** A Mac going to sleep while
+  the BF07 was mounted force-ejected it; the device then rebuilt `EBOOK.LIB` at
+  a bad moment, listing one book, and the menu said "no file". The books were
+  intact (`fsck_msdos` clean). A full reboot rebuilt the index correctly --
+  do not try to repair `EBOOK.LIB` by hand.
 
 - **The flash cipher is live in ADFU**, key loaded. Earlier notes claiming
   otherwise were wrong; every "keyless" result was a stale cache line, because

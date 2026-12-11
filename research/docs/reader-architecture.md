@@ -1682,3 +1682,63 @@ Remaining rough edges, neither user-visible:
 
 - a file that sizes correctly but fails to parse leaks its buffer until reboot
 - the file is read once per boot, so replacing it while running needs a reset
+
+## Resume lost after a book switch: two chained bugs (2026-12)
+
+**Status: diagnosed and measured; fix written and compiling clean; NOT yet
+validated on hardware.** See where-things-stand.md, *In progress*.
+
+Reported as "sometimes a book starts over instead of resuming -- after a full
+reboot, or after switching to another book and back". The reboot turned out to
+be a red herring: it only *reveals* damage a book switch did earlier.
+
+### Measured
+
+`bf07read.pos` read off the drive before and after one switch
+(`research/tools/bmk_decode.py`, which names each slot by its book):
+
+```
+before:  Neuromancer       pos 356690  (72.0%)
+         Destination Void  pos 143     (first page)
+         -- open Destination Void, then pick Neuromancer --
+after:   Neuromancer       pos 0
+         Destination Void  pos 0
+```
+
+And on screen: **picking Neuromancer showed Destination Void's text.**
+
+A cold boot on its own was tested the same way and did *not* corrupt anything:
+the file was rewritten with the correct value.
+
+### Bug 1 -- the reader keeps reading the previous book
+
+`book_open_own` opens our private handle once and sets `file_ready`. Nothing
+closed it when another book was picked: it closes only after **three failed
+reads**, and the old book keeps reading fine. The book-identity hash (first 64
+bytes) is read through `book_read()` -- i.e. through **that same handle** -- so
+the change detector could never see the switch. And the reopen budget
+`open_try` was capped at 8 and **never reset**, so a long session eventually
+could not open a new book at all.
+
+### Bug 2 -- the bookmark is overwritten with 0 before it is loaded
+
+When a change *is* detected, the reader first jumps to the vendor's own line for
+the new book -- 0 for a fresh open -- and `bmk_save` then wrote that 0 **before
+`bmk_load` had run** for the book. The load read 0, its `pos > 0` test skipped
+the resume, and the book started over.
+
+### Fix (in `research/reader/src/main.c`)
+
+- A new field `open_size` records the size of the file *our* handle holds. When
+  the vendor's open book (`FW_BOOK_SIZE`) stops matching it, the handle is
+  closed, `open_try` reset, and `need_prep` set so the book is re-identified.
+  `S->size` could not serve: it is zeroed on every book change, which is exactly
+  when this comparison has to fire. Two books of identical byte size are not
+  told apart -- but `book_open_own` already picks the first size match, so that
+  case was never supported.
+- `bmk_save` now refuses to write until *this* book's bookmark has been read
+  (`bmk_tried`), or while a jump is pending (`want >= 0` / `jump_line >= 0`).
+
+Cost: **132 bytes** of code (measured with the same compiler before/after),
+which leaves roughly **138 bytes** in the 52 KB window against the clang-15
+baseline of 52,978.
