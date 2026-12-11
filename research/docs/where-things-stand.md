@@ -15,19 +15,28 @@ UART was to hand. Everything below is committed; nothing is on the device yet.
   bookmark before loading it. One A -> B -> A switch zeroed both books' slots.
   Full write-up: reader-architecture.md, *Resume lost after a book switch*.
 - Fix written in `research/reader/src/main.c` (three changes, all commented).
-  Compiles with **no warnings**; +132 bytes, ~138 left in the 52 KB window.
+- **Built and statically checked** on the Mac with the pinned compiler
+  (Homebrew `llvm@15`, clang 15.0.7) via `build_all.py`: both firmware builds
+  compile with no warnings and fit; the May 27 relocation check found 21
+  addresses, **0 stale, 0 missing**; each patch accepts only its own firmware.
+  The regenerated May 27 sources are committed -- they had also been stale
+  since the keypad commits, and now differ from `src/` only in relocated
+  addresses.
+- **Size, measured with clang-15: 53,090 bytes before the fix, 53,182 after
+  (+92). That leaves 66 bytes in the 53,248-byte window -- it is effectively
+  full.** The next feature of any size needs `-Os` (~46 KB, but different
+  machine code that must be re-validated on hardware) or more flash.
 - `research/tools/bmk_decode.py` -- reads `bf07read.pos` off the mounted drive
   and names each slot by its book (FNV-1a of the first 64 bytes, same as the
   reader). This is the measuring instrument for the test below.
 
 **Not done** -- in this order
 
-1. **Build** with the pinned compiler: `research/tools/build_all.py` (needs
-   `clang-15` on `PATH`). It regenerates the May 27 build's source from `src/`,
-   builds both, and runs every check that does not need hardware. Do not
-   hand-edit `src-may27/`. On the Mac only Apple clang 17 was available, and at
-   that version even the *unmodified* reader overflows (53,554 > 53,248), so
-   nothing was built there.
+1. **Rebuild** with `research/tools/build_all.py` (needs `clang-15` on
+   `PATH`). It passed on the Mac (above), but the patch files are not
+   committed (`*.bin`), so the Linux machine has to produce its own. Confirm it
+   reports 53,182 bytes; a different number means a different clang-15 point
+   release, so re-check the fit. Do not hand-edit `src-may27/`.
 2. **Back up** the dev device: `bf07.py backup` -- that is the restore path.
 3. **Install** the rebuilt patch for the dev device's firmware build (`bf07.py`
    detects which build a device runs).

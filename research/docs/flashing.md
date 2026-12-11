@@ -26,8 +26,18 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="10d6", MODE="0666", TAG+="uaccess"
 
 The clang ceiling is not cosmetic. The reader is compiled `-O2` into a 52 KB
 hole and fills 99.5% of it, so the compiler version is load-bearing: clang-15
-builds 52,978 bytes, 16 gives 53,050, 17 gives 53,106, and **18 overflows** at
-53,519. Every version builds at ~46,100 with `-Os` if that headroom is ever
+built 52,978 bytes, 16 gave 53,050, 17 gave 53,106, and **18 overflowed** at
+53,519 (measured at an earlier source state). **As of 2026-12-10 clang-15
+builds 53,182 bytes -- 66 free.** Apple clang 17 overflows even the unmodified
+reader (53,554).
+
+**On macOS** the pinned compiler is Homebrew's `llvm@15` (keg-only; put
+`/usr/local/opt/llvm@15/bin` on `PATH` for the build, not globally). Install it
+with `HOMEBREW_NO_AUTOREMOVE=1`: a plain `brew install llvm@15` triggered
+Homebrew's autoremove, which uninstalled `arm-none-eabi-binutils` -- installed
+earlier only as a dependency -- along with other orphaned formulae, and the
+build then failed at the link step. Install the binutils explicitly
+(`brew install arm-none-eabi-binutils`) so they are kept. Every version builds at ~46,100 with `-Os` if that headroom is ever
 needed — but that is different machine code, and has to be re-validated on the
 device before it is trusted.
 

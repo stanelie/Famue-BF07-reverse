@@ -1739,6 +1739,7 @@ the resume, and the book started over.
 - `bmk_save` now refuses to write until *this* book's bookmark has been read
   (`bmk_tried`), or while a jump is pending (`want >= 0` / `jump_line >= 0`).
 
-Cost: **132 bytes** of code (measured with the same compiler before/after),
-which leaves roughly **138 bytes** in the 52 KB window against the clang-15
-baseline of 52,978.
+Cost, measured with the pinned clang-15: **53,090 bytes before, 53,182 after
+(+92)**, leaving **66 bytes** in the 53,248-byte window. (An earlier estimate in
+this section said 138 left: it added an Apple-clang delta to a baseline that
+had since grown. The window is effectively full.)
