@@ -22,6 +22,8 @@ and the order to do it in. Update it when that changes.
   the file straight off the mounted drive.
 - **macOS cannot put the device into ADFU over USB**; Linux and Windows can. A
   bricked `fw0_sys` is recovered without a UART by shorting the TX/RX pads.
-- **Never commit vendor firmware, the ADFU payload, or ROM dumps** (`*.bin` is
-  ignored for this reason), and keep local usernames and home paths out of
-  committed files.
+- **Vendor binaries:** the stock firmware in `research/firmware/` is tracked
+  *deliberately* (see its README and `THIRD_PARTY_NOTICE.md`). Nothing else
+  matching `*.bin` is committed: the ADFU payload `reference/adfus_u_go.bin`
+  ships only inside the release bundle, and ROM dumps stay local.
+- Keep local usernames and home paths out of committed files.

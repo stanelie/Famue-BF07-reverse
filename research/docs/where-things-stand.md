@@ -46,8 +46,10 @@ UART was to hand. Everything below is committed; nothing is on the device yet.
    change what users download.
 
 **On the Linux machine you need:** `clang-15`, `pyusb`, the udev rule in
-flashing.md, the device backups, and the ADFU payload `adfus_u_go.bin` (not in
-the repo by design -- it comes from Actions' public SDK). No UART: on Linux the
+flashing.md, the device backups, and the ADFU payload at
+`reference/adfus_u_go.bin`. The payload is not tracked in git: copy it out of
+the latest release bundle (which includes it), or take `adfus_u.bin` from the
+public LARK SDK named in `THIRD_PARTY_NOTICE.md`. No UART: on Linux the
 whole loop runs over USB, and a bricked `fw0_sys` is recovered by shorting the
 TX/RX pads (dead-ends.md). The UART is still handy for a boot loop and for
 `state.py`, but the test above only needs the drive and the screen.
